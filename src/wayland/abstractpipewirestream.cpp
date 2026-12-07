@@ -1030,10 +1030,7 @@ void AbstractPipeWireStream::createStream()
 
     char name[] = "xdpw-stream-XXXXXX";
     randname(name + strlen(name) - 6);
-    m_stream = pw_stream_new(m_context->m_pwCore->m_pwCore, name,
-                             pw_properties_new(
-                                     PW_KEY_MEDIA_CLASS, "Video/Source",
-                                     nullptr));
+    m_stream = pw_stream_new(m_context->m_pwCore->m_pwCore, name, nullptr);
 
     if (!m_stream) {
         qCFatal(SCREENCAST, "pipewire: failed to create stream");
