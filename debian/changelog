@@ -1,3 +1,14 @@
+xdg-desktop-portal-dde (6.3.0) unstable; urgency=medium
+
+  * fix: remove dead treeland-personalization-manager-v1 protocol
+  * fix(screencast): send buffer damage via damage_buffer request
+  * feat: implement GlobalShortcuts v2 portal backend
+  * chore: Sync release-line guard template
+  * fix(screencast): set readable flags on PipeWire buffers
+  * fix(screencast): prevent recording freezes after switching users
+
+ -- Fangxun Zhao <zhaofangxun@uniontech.com>  Thu, 10 Dec 2026 17:32:48 +0800
+
 xdg-desktop-portal-dde (1.1.12) unstable; urgency=medium
 
   * i18n: Translate xdg-desktop-portal-dde_en.ts in mn (#135)
