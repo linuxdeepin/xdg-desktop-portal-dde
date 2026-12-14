@@ -55,6 +55,8 @@ private:
     void onPaletteChanged(const QPalette &palette);
     QVariant appearanceProperty(const QString &name);
     void updateAccentFromActiveColors(uint scheme);
+    QColor paletteAccentColor() const;
+    QColor currentAccentColor() const;
     QDBusVariant readFdoColorScheme() const;
     QDBusVariant readAccentColor() const ;
 
