@@ -143,6 +143,25 @@ void SettingsPortal::dropAppearanceService()
     m_appearance = nullptr;
     delete m_appearanceProperties;
     m_appearanceProperties = nullptr;
+
+    // Without the daemon only the palette is left; report what actually changed
+    // instead of keeping the daemon's last values forever.
+    const uint previousScheme = readFdoColorScheme().variant().toUInt();
+    const QColor previousAccent = currentAccentColor();
+    m_hasColorScheme = false;
+    m_hasAccentColor = false;
+    m_activeColors.clear();
+
+    if (readFdoColorScheme().variant().toUInt() != previousScheme) {
+        Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
+                              QStringLiteral("color-scheme"),
+                              readFdoColorScheme());
+    }
+    if (currentAccentColor() != previousAccent) {
+        Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
+                              QStringLiteral("accent-color"),
+                              readAccentColor());
+    }
 }
 
 QVariant SettingsPortal::appearanceProperty(const QString &name)
@@ -241,36 +260,28 @@ QDBusVariant SettingsPortal::Read(const QString &group,
 
 void SettingsPortal::setColorScheme(uint scheme)
 {
-    if (m_hasColorScheme) {
-        if (m_colorScheme == scheme)
-            return;
-    } else {
-        m_hasColorScheme = true;
-        m_colorScheme = scheme;
-        return;
-    }
-
+    const uint previous = readFdoColorScheme().variant().toUInt();
+    m_hasColorScheme = true;
     m_colorScheme = scheme;
-    Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
-                          QStringLiteral("color-scheme"),
-                          QDBusVariant(scheme));
+
+    if (scheme != previous) {
+        Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
+                              QStringLiteral("color-scheme"),
+                              QDBusVariant(scheme));
+    }
 }
 
 void SettingsPortal::setAccentColor(const QColor &color)
 {
-    if (m_hasAccentColor) {
-        if (m_accentColor == color)
-            return;
-    } else {
-        m_hasAccentColor = true;
-        m_accentColor = color;
-        return;
-    }
-
+    const QColor previous = currentAccentColor();
+    m_hasAccentColor = true;
     m_accentColor = color;
-    Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
-                          QStringLiteral("accent-color"),
-                          readAccentColor());
+
+    if (m_accentColor != previous) {
+        Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
+                              QStringLiteral("accent-color"),
+                              readAccentColor());
+    }
 }
 
 void SettingsPortal::onPaletteChanged(const QPalette &palette)
@@ -325,14 +336,19 @@ QDBusVariant SettingsPortal::readFdoColorScheme() const
     return QDBusVariant(result);
 }
 
+QColor SettingsPortal::paletteAccentColor() const
+{
+    return qGuiApp->palette().highlight().color();
+}
+
+QColor SettingsPortal::currentAccentColor() const
+{
+    return m_hasAccentColor ? m_accentColor : paletteAccentColor();
+}
+
 QDBusVariant SettingsPortal::readAccentColor() const
 {
-    if (m_hasAccentColor) {
-        return QDBusVariant(AccentColorArray{
-                m_accentColor.redF(), m_accentColor.greenF(), m_accentColor.blueF() });
-    }
-
-    const QColor accentColor = qGuiApp->palette().highlight().color();
+    const QColor accent = currentAccentColor();
     return QDBusVariant(
-            AccentColorArray{ accentColor.redF(), accentColor.greenF(), accentColor.blueF() });
+            AccentColorArray{ accent.redF(), accent.greenF(), accent.blueF() });
 }
