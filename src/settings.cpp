@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2021-2026 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2021 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -9,17 +9,28 @@
 #include <QApplication>
 #include <QDBusConnection>
 #include <QDBusError>
+#include <QDBusInterface>
 #include <QDBusMessage>
 #include <QDBusMetaType>
+#include <QDBusServiceWatcher>
 #include <QLoggingCategory>
 #include <QPalette>
 #include <QEvent>
 
-#define NO_PREFERENCE 0
-#define PREFER_DARK_APPEARANCE 1
-#define PREFER_LIGHT_APPEARANCE 2
-
 Q_LOGGING_CATEGORY(XdgDesktopDDESetting, "xdg-dde-settings")
+
+static constexpr auto AppearanceService = "org.deepin.dde.Appearance1";
+static constexpr auto AppearancePath = "/org/deepin/dde/Appearance1";
+static constexpr auto AppearanceInterface = "org.deepin.dde.Appearance1";
+
+static uint colorSchemeFromTheme(const QString &theme)
+{
+    if (theme.endsWith(QLatin1String("dark")))
+        return SettingsPortal::PreferDark;
+    if (theme.endsWith(QLatin1String("light")))
+        return SettingsPortal::PreferLight;
+    return SettingsPortal::NoPreference;
+}
 
 static bool groupMatches(const QString &group, const QStringList &patterns)
 {
@@ -74,6 +85,127 @@ SettingsPortal::SettingsPortal(QObject *parent)
     qDBusRegisterMetaType<VariantMapMap>();
     qDBusRegisterMetaType<AccentColorArray>();
     qApp->installEventFilter(this);
+
+    // The Qt palette is only accurate if the DDE platform theme was loaded, which
+    // is not guaranteed for a service started by the session bus. Ask the
+    // appearance daemon directly on X11; Wayland uses the compositor protocol.
+    if (QGuiApplication::platformName() != QLatin1String("wayland")) {
+        auto *watcher = new QDBusServiceWatcher(QString::fromLatin1(AppearanceService),
+                                                QDBusConnection::sessionBus(),
+                                                QDBusServiceWatcher::WatchForOwnerChange,
+                                                this);
+        connect(watcher, &QDBusServiceWatcher::serviceRegistered,
+                this, &SettingsPortal::initAppearanceService);
+        connect(watcher, &QDBusServiceWatcher::serviceUnregistered,
+                this, &SettingsPortal::dropAppearanceService);
+        initAppearanceService();
+    }
+}
+
+void SettingsPortal::initAppearanceService()
+{
+    if (m_appearance)
+        return;
+
+    const QDBusConnection bus = QDBusConnection::sessionBus();
+    auto *appearance = new QDBusInterface(QString::fromLatin1(AppearanceService),
+                                          QString::fromLatin1(AppearancePath),
+                                          QString::fromLatin1(AppearanceInterface),
+                                          bus,
+                                          this);
+    if (!appearance->isValid()) {
+        delete appearance;
+        return;
+    }
+    appearance->setTimeout(1000);
+
+    auto *properties = new QDBusInterface(QString::fromLatin1(AppearanceService),
+                                          QString::fromLatin1(AppearancePath),
+                                          QStringLiteral("org.freedesktop.DBus.Properties"),
+                                          bus,
+                                          this);
+    properties->setTimeout(1000);
+
+    m_appearance = appearance;
+    m_appearanceProperties = properties;
+
+    if (!connect(appearance, SIGNAL(Changed(QString, QString)), this,
+                 SLOT(onAppearanceChanged(QString, QString)))) {
+        qCWarning(XdgDesktopDDESetting) << "cannot subscribe to appearance changes";
+    }
+
+    refreshFromAppearanceService();
+}
+
+void SettingsPortal::dropAppearanceService()
+{
+    delete m_appearance;
+    m_appearance = nullptr;
+    delete m_appearanceProperties;
+    m_appearanceProperties = nullptr;
+}
+
+QVariant SettingsPortal::appearanceProperty(const QString &name)
+{
+    const QDBusMessage reply = m_appearanceProperties->call(
+            QStringLiteral("Get"), QString::fromLatin1(AppearanceInterface), name);
+    if (reply.type() != QDBusMessage::ReplyMessage || reply.arguments().isEmpty()) {
+        qCDebug(XdgDesktopDDESetting) << "appearance property" << name << "failed:" << reply.type()
+                                      << reply.errorName() << reply.errorMessage();
+        return {};
+    }
+
+    return qvariant_cast<QDBusVariant>(reply.arguments().first()).variant();
+}
+
+void SettingsPortal::refreshFromAppearanceService()
+{
+    const QString theme = appearanceProperty(QStringLiteral("GlobalTheme")).toString();
+    const QColor accent =
+            QColor::fromString(appearanceProperty(QStringLiteral("QtActiveColor")).toString());
+    m_activeColors = m_appearance->call(QStringLiteral("GetActiveColors"))
+                             .arguments()
+                             .value(0)
+                             .toString()
+                             .split(QLatin1Char(','));
+    qCDebug(XdgDesktopDDESetting) << "appearance refresh: theme" << theme << "accent" << accent;
+
+    if (!theme.isEmpty())
+        setColorScheme(colorSchemeFromTheme(theme));
+
+    if (accent.isValid())
+        setAccentColor(accent);
+}
+
+void SettingsPortal::onAppearanceChanged(const QString &property, const QString &value)
+{
+    // The daemon emits both "GlobalTheme"/"QtActiveColor" (XSettings path) and
+    // "globaltheme"/"activecolor" (DConfig path), the latter carrying the pair
+    // of light and dark active colors.
+    const QString key = property.toLower();
+    if (key == QLatin1String("globaltheme")) {
+        const uint scheme = colorSchemeFromTheme(value);
+        setColorScheme(scheme);
+        updateAccentFromActiveColors(scheme);
+    } else if (key == QLatin1String("qtactivecolor")) {
+        const QColor accent = QColor::fromString(value);
+        if (accent.isValid())
+            setAccentColor(accent);
+    } else if (key == QLatin1String("activecolor")) {
+        m_activeColors = value.split(QLatin1Char(','));
+        updateAccentFromActiveColors(m_colorScheme);
+    }
+}
+
+void SettingsPortal::updateAccentFromActiveColors(uint scheme)
+{
+    if (m_activeColors.size() != 2)
+        return;
+
+    const QString hex = m_activeColors.at(scheme == PreferDark ? 1 : 0);
+    const QColor accent = QColor::fromString(hex);
+    if (accent.isValid())
+        setAccentColor(accent);
 }
 
 bool SettingsPortal::eventFilter(QObject *obj, QEvent *event)
@@ -107,14 +239,53 @@ QDBusVariant SettingsPortal::Read(const QString &group,
     return {};
 }
 
-void SettingsPortal::onPaletteChanged(const QPalette &palette)
+void SettingsPortal::setColorScheme(uint scheme)
 {
+    if (m_hasColorScheme) {
+        if (m_colorScheme == scheme)
+            return;
+    } else {
+        m_hasColorScheme = true;
+        m_colorScheme = scheme;
+        return;
+    }
+
+    m_colorScheme = scheme;
     Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
                           QStringLiteral("color-scheme"),
-                          readFdoColorScheme());
+                          QDBusVariant(scheme));
+}
+
+void SettingsPortal::setAccentColor(const QColor &color)
+{
+    if (m_hasAccentColor) {
+        if (m_accentColor == color)
+            return;
+    } else {
+        m_hasAccentColor = true;
+        m_accentColor = color;
+        return;
+    }
+
+    m_accentColor = color;
     Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
                           QStringLiteral("accent-color"),
                           readAccentColor());
+}
+
+void SettingsPortal::onPaletteChanged(const QPalette &palette)
+{
+    Q_UNUSED(palette);
+    if (!m_hasColorScheme) {
+        Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
+                              QStringLiteral("color-scheme"),
+                              readFdoColorScheme());
+    }
+    if (!m_hasAccentColor) {
+        Q_EMIT SettingChanged(QStringLiteral("org.freedesktop.appearance"),
+                              QStringLiteral("accent-color"),
+                              readAccentColor());
+    }
 }
 
 VariantMapMap SettingsPortal::ReadAll(const QStringList &groups)
@@ -137,15 +308,18 @@ VariantMapMap SettingsPortal::ReadAll(const QStringList &groups)
 
 QDBusVariant SettingsPortal::readFdoColorScheme() const
 {
+    if (m_hasColorScheme)
+        return QDBusVariant(m_colorScheme);
+
     const QPalette palette = QApplication::palette();
     const int windowBackgroundGray = qGray(palette.window().color().rgb());
 
-    uint result = NO_PREFERENCE; // no preference
+    uint result = NoPreference; // no preference
 
     if (windowBackgroundGray < 192) {
-        result = PREFER_DARK_APPEARANCE; // prefer dark
+        result = PreferDark; // prefer dark
     } else {
-        result = PREFER_LIGHT_APPEARANCE; // prefer light
+        result = PreferLight; // prefer light
     }
 
     return QDBusVariant(result);
@@ -153,6 +327,11 @@ QDBusVariant SettingsPortal::readFdoColorScheme() const
 
 QDBusVariant SettingsPortal::readAccentColor() const
 {
+    if (m_hasAccentColor) {
+        return QDBusVariant(AccentColorArray{
+                m_accentColor.redF(), m_accentColor.greenF(), m_accentColor.blueF() });
+    }
+
     const QColor accentColor = qGuiApp->palette().highlight().color();
     return QDBusVariant(
             AccentColorArray{ accentColor.redF(), accentColor.greenF(), accentColor.blueF() });
