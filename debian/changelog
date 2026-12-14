@@ -1,0 +1,241 @@
+xdg-desktop-portal-dde (6.2.3) unstable; urgency=medium
+
+  * Release 6.2.3
+
+ -- Zhao Fangxun <zhaofangxun@uniontech.com>  Fri, 04 Dec 2026 16:44:47 +0800
+
+xdg-desktop-portal-dde (6.2.2) unstable; urgency=medium
+
+  * chore: Sync release-line guard template
+
+ -- zhaofangxun <zhaofangxun@uniontech.com>  Tue, 01 Dec 2026 20:32:53 +0800
+
+xdg-desktop-portal-dde (6.2.1) unstable; urgency=medium
+
+  * Release 6.2.1
+
+ -- zhaofangxun <zhaofangxun@uniontech.com>  Thu, 19 Nov 2026 20:52:00 +0800
+
+xdg-desktop-portal-dde (6.2.0) unstable; urgency=medium
+
+  * fix: remove dead treeland-personalization-manager-v1 protocol
+  * fix(screencast): send buffer damage via damage_buffer request
+
+ -- zhangkun <zhangkun2@uniontech.com>  Tue, 17 Nov 2026 22:06:33 +0800
+
+xdg-desktop-portal-dde (1.1.12) unstable; urgency=medium
+
+  * i18n: Translate xdg-desktop-portal-dde_en.ts in mn (#135)
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 15 Oct 2026 21:34:15 +0800
+
+xdg-desktop-portal-dde (1.1.11) unstable; urgency=medium
+
+  * i18n: Translate xdg-desktop-portal-dde_en.ts in ar (#132)
+  * fix(screencast): OBS could not use PipeWire for screen recording
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 10 Sep 2026 20:28:23 +0800
+
+xdg-desktop-portal-dde (1.1.10) unstable; urgency=medium
+
+  * fix(filechooser): return selected save filter
+  * i18n: Translate xdg-desktop-portal-dde_en.ts in pt (#130)
+
+ -- zhangkun <zhangkun2@uniontech.com>  Tue, 18 Aug 2026 13:30:24 +0800
+
+xdg-desktop-portal-dde (1.1.9) unstable; urgency=medium
+
+  * fix(cmake): fix undefined reference errors in wayland module
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 23 Jul 2026 21:49:55 +0800
+
+xdg-desktop-portal-dde (1.1.8) unstable; urgency=medium
+
+  * fix(settings): correct D-Bus replies and signatures
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 16 Jul 2026 21:46:48 +0800
+
+xdg-desktop-portal-dde (1.1.7) unstable; urgency=medium
+
+  * chore: Sync by
+    https://github.com/linuxdeepin/.github/commit/88706fa723e3771211cb07
+    81d3d97fd4a6cd2a68
+  * i18n: Updates for project Deepin Desktop Environment
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 09 Jul 2026 19:29:49 +0800
+
+xdg-desktop-portal-dde (1.1.6) unstable; urgency=medium
+
+  * feat: enable file chooser portal on Wayland
+
+ -- zhangkun <zhangkun2@uniontech.com>  Wed, 17 Jun 2026 16:17:46 +0800
+
+xdg-desktop-portal-dde (1.1.5) unstable; urgency=medium
+
+  * chore(deps): bump treeland-protocols dependency to >= 0.5.9
+  * refactor(wallpaper): rewrite wallpaper portal using treeland-wallpaper-manager protocol
+
+ -- YaoBing Xiao <xiaoyaobing@uniontech.com>  Tue, 16 Jun 2026 16:33:03 +0800
+
+xdg-desktop-portal-dde (1.1.4) unstable; urgency=medium
+
+  * i18n: Updates for project Deepin Desktop Environment (#105)
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 11 Jun 2026 19:45:36 +0800
+
+xdg-desktop-portal-dde (1.1.3) unstable; urgency=medium
+
+  * feat: add qt6-tools-dev to build dependencies
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 29 Jan 2026 21:21:14 +0800
+
+xdg-desktop-portal-dde (1.1.2) unstable; urgency=medium
+
+  * feat: add countdown to access dialog and fix translation generation
+  * feat: add current folder support to file chooser
+  * i18n: Translate xdg-desktop-portal-dde_en.ts in uk
+  * i18n: Updates for project Deepin Desktop Environment (#100)
+  * fix: button object error
+  * i18n: Updates for project Deepin Desktop Environment (#98)
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 29 Jan 2026 20:38:08 +0800
+
+xdg-desktop-portal-dde (1.1.1) unstable; urgency=medium
+
+  * i18n: Updates for project Deepin Desktop Environment (#95)
+  * fix: Allow button enabled state error
+  * fix: the func in pipewiretimer was not called
+  * fix(ui): delegate item height error
+
+ -- rewine <luhongxu@uniontech.com>  Fri, 14 Nov 2025 11:32:55 +0800
+
+xdg-desktop-portal-dde (1.1.0) unstable; urgency=medium
+
+  * fix: close GBM device file descriptor after destroying gbm_device
+  * fix: Treeland may crash during recording
+  * feat: remove unused code
+  * feat: drop screencopy pipewirestream
+  * feat: switch screencast portal to ext-image-capture
+  * feat: support the new ext-image-capture protocol
+  * fix: currentIndex not changing
+  * i18n: Translate xdg-desktop-portal-dde_en.ts in ru
+  * fix: compatibility with Qt 6.10
+  * feat: get app name from am service
+  * feat: add Tray Control pipewire streaming
+  * feat: remove useless function
+  * fix: var start with uppercase letters
+  * feat: implement a new UI design
+  * feat: add Qt-style implementations for new Wayland protocols
+  * fix: memory access exceptions
+  * fix: delete useless conditional judgments
+
+ -- rewine <luhongxu@uniontech.com>  Thu, 30 Oct 2025 13:48:20 +0800
+
+xdg-desktop-portal-dde (1.0.15) unstable; urgency=medium
+
+  * fix: memory leaks
+  * chore: use camelCase for PipeWireSourceBuffer and pwBuffer members
+  * feat: Clear pipewiresourcebuffer when removing pw_buffer
+
+ -- rewine <luhongxu@uniontech.com>  Thu, 21 Aug 2025 13:44:55 +0800
+
+xdg-desktop-portal-dde (1.0.14) unstable; urgency=medium
+
+  * i18n: Translate xdg-desktop-portal-dde_en.ts in lo (#75)
+  * feat(wayland): initial implementation of screencast portal with
+    PipeWire & DMABuf support
+
+ -- wujiangyu <wujiangyu@uniontech.com>  Tue, 12 Aug 2025 10:40:16 +0800
+
+xdg-desktop-portal-dde (1.0.13) unstable; urgency=medium
+
+  * fix: modify safe build with debian/rules.
+
+ -- WuJiangYu <wujiangyu@uniontech.com>  Thu, 03 Jul 2025 16:33:06 +0800
+
+xdg-desktop-portal-dde (1.0.12) unstable; urgency=medium
+
+  * feat: [filechooser] Not show name filter detail info.
+
+ -- gongheng <gongheng@uniontech.com>  Wed, 02 Jul 2025 11:28:34 +0800
+
+xdg-desktop-portal-dde (1.0.11) unstable; urgency=medium
+
+  * feat: [filechooser] The fileName not show in file chooser dialog.
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 05 Jun 2025 20:53:01 +0800
+
+xdg-desktop-portal-dde (1.0.10) unstable; urgency=medium
+
+  * fix: improve palette change handling and translation loading
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 29 May 2025 14:47:47 +0800
+
+xdg-desktop-portal-dde (1.0.9) unstable; urgency=medium
+
+  * fix: add Settings portal interface to dde.portal
+  * i18n: Updates for project Deepin Desktop Environment (#63)
+  * i18n: Updates for project Deepin Desktop Environment (#62)
+  * i18n: Updates for project Deepin Desktop Environment (#57)
+
+ -- YeShanShan <yeshanshan@uniontech.com>  Tue, 13 May 2025 20:57:16 +0800
+
+xdg-desktop-portal-dde (1.0.8) unstable; urgency=medium
+
+  * fix: crash in Treeland
+
+ -- zhangkun <zhangkun2@uniontech.com>  Thu, 09 Jan 2025 18:58:52 +0800
+
+xdg-desktop-portal-dde (1.0.7) unstable; urgency=medium
+
+  * fix: modify accessdialog to dtk style
+  * feat: implement interactive captur
+  * fix: 修复调用选择文件对话框时无法选择文件夹
+  * fix: wayland上 chromeium112版本上传文件无法多选
+  * fix: wayland.so is not found (#51)
+
+ -- fuleyi <fuleyi@uniontech.com>  Fri, 01 Nov 2024 08:55:52 +0800
+
+xdg-desktop-portal-dde (1.0.6) unstable; urgency=medium
+
+  * adapt to new screenshot
+
+ -- Dingyuan Zhang <zhangdingyuan@uniontech.com>  Wed, 26 Jun 2024 18:42:06 +0800
+
+xdg-desktop-portal-dde (1.0.5) unstable; urgency=medium
+
+  * adapt to new dde-application-manager
+
+ -- linxin <linxin@deepin.org>  Wed, 06 Sep 2023 11:04:06 +0800
+
+xdg-desktop-portal-dde (1.0.4) unstable; urgency=medium
+
+  * fix the problem of build
+  * remove deprecated function
+  * use dwayland not kwayland
+
+ -- chenhongtao <chenhongtao@deepin.org>  Fri, 9 Jun 2023 16:21:26 +0800
+
+xdg-desktop-portal-dde (1.0.3) unstable; urgency=medium
+
+  * Release 1.0.3
+
+ -- fanpengcheng <fanpengcheng@uniontech.com>  Thu, 11 May 2023 16:21:26 +0800
+
+xdg-desktop-portal-dde (1.0.2) unstable; urgency=medium
+
+  * Release 1.0.2
+
+ -- fanpengcheng <fanpengcheng@uniontech.com>  Thu, 11 May 2023 15:21:53 +0800
+
+xdg-desktop-portal-dde (1.0.1) unstable; urgency=medium
+
+  * Release 1.0.1
+
+ -- lichangze <ut001335@uniontech.com>  Fri, 28 Apr 2023 17:16:00 +0800
+
+xdg-desktop-portal-dde (1.0.0) unstable; urgency=medium
+
+  * Release 1.0.0
+
+ -- Deepin Packages Builder <packages@deepin.com>  Thu, 10 Nov 2022 17:14:03 +0800
