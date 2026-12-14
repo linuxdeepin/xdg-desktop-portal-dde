@@ -1,8 +1,10 @@
-// SPDX-FileCopyrightText: 2024-2026 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2024 - 2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "portalwaylandcontext.h"
+#include "../settings.h"
+#include "protocols/treelandappearance.h"
 #include "screenshotportal.h"
 #include "screencastportal.h"
 #include "wallpaper.h"
@@ -24,4 +26,17 @@ PortalWaylandContext::PortalWaylandContext(QObject *parent)
     new ScreenshotPortalWayland(this);
     new ScreencastPortalWayland(this);
     new WallPaperPortal(this);
+
+    auto *settings = new SettingsPortal(this);
+    auto *appearance = new TreelandAppearance();
+    appearance->setParent(this);
+    connect(appearance, &TreelandAppearance::colorSchemeChanged, settings,
+            [settings](uint32_t scheme) {
+                settings->setColorScheme(
+                        scheme == QtWayland::treeland_appearance_v1::color_scheme_dark
+                                ? SettingsPortal::PreferDark
+                                : SettingsPortal::PreferLight);
+            });
+    connect(appearance, &TreelandAppearance::accentColorChanged, settings,
+            [settings](const QColor &color) { settings->setAccentColor(color); });
 }
