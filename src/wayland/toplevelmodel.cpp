@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -88,7 +88,7 @@ QHash<int, QByteArray> ToplevelListModel::roleNames() const
 QList<ToplevelInfo *> ToplevelListModel::selectedToplevels(int index)
 {
     QList<ToplevelInfo *> ret;
-    if (index > -1) {
+    if (index >= 0 && index < m_toplevels.size()) {
         ret << m_toplevels[index];
     }
     return ret;

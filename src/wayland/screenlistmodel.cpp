@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -73,7 +73,7 @@ QHash<int, QByteArray> ScreenListModel::roleNames() const
 QList<QPointer<QScreen>> ScreenListModel::selectedOutputs(int index)
 {
     QList<QPointer<QScreen>> ret;
-    if (index > -1) {
+    if (index >= 0 && index < m_screens.size()) {
         ret << m_screens[index];
     }
     return ret;
