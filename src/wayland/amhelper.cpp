@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -17,13 +17,20 @@ static const QString AM_DBUS_APPLICATION_INTERFACE = "org.desktopspec.Applicatio
 static const QString DESKTOP_ENTRY_ICON_KEY = "Desktop Entry";
 static const QString DEFAULT_KEY = "default";
 static QString locale = QLocale::system().name();
-static QString DEFAULT_ICON = "application-default-icon";
+static const QString DEFAULT_APP_NAME = QStringLiteral("Unknown application");
+static const QString DEFAULT_ICON = "application-default-icon";
 
 namespace AMHelpers
 {
 
 void updateInfoFromAM(const QString &appID, QString &name, QString &icon)
 {
+    if (appID.isEmpty()) {
+        name = DEFAULT_APP_NAME;
+        icon = DEFAULT_ICON;
+        return;
+    }
+
     QString path = "/org/desktopspec/ApplicationManager1/" + DUtil::escapeToObjectPath(appID);
     QDBusInterface amIterface(AM_DBUS_SERVICE, path, AM_DBUS_APPLICATION_INTERFACE);
     if (!amIterface.isValid()) {
@@ -56,6 +63,9 @@ QString getLocaleOrDefaultValue(const QStringMap &value, const QString &targetKe
 
 QString nameFromAM(const QString &appID)
 {
+    if (appID.isEmpty())
+        return DEFAULT_APP_NAME;
+
     QString name = appID;
     QString path = "/org/desktopspec/ApplicationManager1/" + DUtil::escapeToObjectPath(appID);
     QDBusInterface amIterface(AM_DBUS_SERVICE, path, AM_DBUS_APPLICATION_INTERFACE);
