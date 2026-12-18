@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -19,6 +19,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
+#include <QSize>
 
 #define XDPW_PWR_BUFFERS 2
 #define XDPW_PWR_BUFFERS_MIN 2
@@ -75,7 +76,7 @@ public:
         QList<struct DRMFormatModifierPair *> dmabuf_format_modifier_pairs;
         QList<struct xdpw_shm_format *> shm_formats;
         struct gbm_device *gbm = nullptr;
-        uint32_t width, height;
+        uint32_t width = 0, height = 0;
         bool dirty = false;
     };
 
@@ -96,6 +97,11 @@ public:
     void dequeueBuffer();
     void buildFormats(struct spa_pod_builder *builder,
                        struct wl_array *params);
+
+    QSize captureSize() const
+    {
+        return QSize(int(m_currentConstraints.width), int(m_currentConstraints.height));
+    }
 
     uint32_t nodeId() const { return m_nodeId; }
 
