@@ -1,9 +1,10 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "session.h"
 #include "screencastsession.h"
+#include "remotedesktopsession.h"
 
 #include <QLoggingCategory>
 #include <QDebug>
@@ -112,6 +113,9 @@ Session *Session::createSession(QObject *parent, SessionType type, const QString
     switch (type) {
     case ScreenCast:
         session = new ScreenCastSession(appId, path, QStringLiteral("media-record"), parent);
+        break;
+    case RemoteDesktop:
+        session = new RemoteDesktopSession(appId, path, parent);
         break;
     default:
         break;

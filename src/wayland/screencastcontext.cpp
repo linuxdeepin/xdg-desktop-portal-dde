@@ -55,12 +55,11 @@ ScreenCastContext::ScreenCastContext(QObject *parent)
     m_foreignToplevelListActive = m_foreignToplevelList->isActive();
     connect(m_foreignToplevelList, &ForeignToplevelList::activeChanged, this, [this]{
         m_foreignToplevelListActive = m_foreignToplevelList->isActive();
-        connect(m_foreignToplevelList, &ForeignToplevelList::toplevelAdded,
-                this, &ScreenCastContext::handleToplevelAdded);
-        connect(m_foreignToplevelList, &ForeignToplevelList::finished,
-                this, &ScreenCastContext::handleFinished);
-
     });
+    connect(m_foreignToplevelList, &ForeignToplevelList::toplevelAdded,
+            this, &ScreenCastContext::handleToplevelAdded);
+    connect(m_foreignToplevelList, &ForeignToplevelList::finished,
+            this, &ScreenCastContext::handleFinished);
 }
 
 ScreenCastContext::~ScreenCastContext()

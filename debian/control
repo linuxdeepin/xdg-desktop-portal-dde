@@ -26,6 +26,7 @@ Build-Depends:
   libdtk6declarative-dev,
   qt6-tools-dev,
   libgsettings-qt6-dev,
+  libxkbcommon-dev,
 Standards-Version: 4.5.0
 
 Package: xdg-desktop-portal-dde

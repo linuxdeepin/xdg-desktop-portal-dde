@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -9,11 +9,14 @@ RemoteDesktopSession::RemoteDesktopSession(const QString &appId, const QString &
     :ScreenCastSession(appId, path, "", parent)
     , m_screenSharingEnabled(false)
     , m_clipboardEnabled(false)
+    , m_deviceTypes(PortalCommon::None)
 {
 }
 
 RemoteDesktopSession::~RemoteDesktopSession()
 {
+    if (m_virtualInput)
+        delete m_virtualInput;
 }
 
 void RemoteDesktopSession::setOpations(const QVariantMap &options)
@@ -67,7 +70,18 @@ void RemoteDesktopSession::setClipboardEnabled(bool enabled)
 
 void RemoteDesktopSession::acquireStreamingInput()
 {
-    m_acquired = true;
+    if (m_acquired)
+        return;
+
+    if (m_deviceTypes != PortalCommon::None)
+        m_virtualInput = new VirtualInput;
+
+    m_acquired = m_deviceTypes == PortalCommon::None || m_virtualInput->initialize(m_deviceTypes);
+
+    if (!m_acquired && m_virtualInput) {
+        delete m_virtualInput;
+        m_virtualInput = nullptr;
+    }
 }
 
 void RemoteDesktopSession::refreshDescription()

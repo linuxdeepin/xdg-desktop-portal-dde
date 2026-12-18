@@ -1,10 +1,11 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #pragma once
 
 #include "screencastsession.h"
+#include "protocols/virtualinput.h"
 #include "portalcommon.h"
 
 #include <QVariantMap>
@@ -32,6 +33,8 @@ public:
     void setClipboardEnabled(bool enabled);
 
     void acquireStreamingInput();
+    bool inputAcquired() const { return m_acquired; }
+    VirtualInput *virtualInput() const { return m_virtualInput; }
     void refreshDescription() override;
 
     SessionType type() const override;
@@ -46,4 +49,5 @@ private:
     bool m_clipboardEnabled;
     PortalCommon::DeviceTypes m_deviceTypes;
     bool m_acquired = false;
+    VirtualInput *m_virtualInput = nullptr;
 };
