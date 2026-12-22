@@ -16,6 +16,7 @@
 class QDBusMessage;
 class QDBusInterface;
 class QPalette;
+class QGSettings;
 
 class SettingsPortal : public QDBusAbstractAdaptor
 {
@@ -60,6 +61,8 @@ private:
     QDBusVariant readFdoColorScheme() const;
     QDBusVariant readAccentColor() const ;
 
+    QGSettings *m_interfaceSettings = nullptr;
+    QGSettings *m_wmSettings = nullptr;
     bool m_hasColorScheme = false;
     uint m_colorScheme = NoPreference;
     bool m_hasAccentColor = false;
