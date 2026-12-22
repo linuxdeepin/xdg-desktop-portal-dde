@@ -99,6 +99,11 @@ int main(int argc, char *argv[])
 
     if (QGSettings::isSchemaInstalled(QByteArrayLiteral("org.gnome.desktop.interface"))
         && QGSettings::isSchemaInstalled(QByteArrayLiteral("org.gnome.desktop.wm.preferences"))) {
+        QGSettings interfaceSettings(QByteArrayLiteral("org.gnome.desktop.interface"));
+        QGSettings wmSettings(QByteArrayLiteral("org.gnome.desktop.wm.preferences"));
+        const QString expectedTheme = interfaceSettings.get(QStringLiteral("gtkTheme")).toString();
+        const QString expectedButtonLayout = wmSettings.get(QStringLiteral("buttonLayout")).toString();
+
         VariantMapMap gnomeSettings;
         const QStringList gnomeGroups = { QStringLiteral("org.gnome.desktop.interface"),
                                           QStringLiteral("org.gnome.desktop.wm.preferences") };
@@ -108,11 +113,10 @@ int main(int argc, char *argv[])
                 Qt::DirectConnection,
                 Q_RETURN_ARG(VariantMapMap, gnomeSettings),
                 Q_ARG(QStringList, gnomeGroups));
-        if (!gnomeInvoked || !gnomeSettings.contains(QStringLiteral("org.gnome.desktop.interface"))
-            || !gnomeSettings.value(QStringLiteral("org.gnome.desktop.interface")).contains(QStringLiteral("gtk-theme"))
-            || !gnomeSettings.contains(QStringLiteral("org.gnome.desktop.wm.preferences"))
-            || !gnomeSettings.value(QStringLiteral("org.gnome.desktop.wm.preferences")).contains(QStringLiteral("button-layout"))) {
-            std::cerr << "ReadAll did not forward the GTK appearance groups\n";
+        if (!gnomeInvoked
+            || gnomeSettings.value(QStringLiteral("org.gnome.desktop.interface")).value(QStringLiteral("gtk-theme")).toString() != expectedTheme
+            || gnomeSettings.value(QStringLiteral("org.gnome.desktop.wm.preferences")).value(QStringLiteral("button-layout")).toString() != expectedButtonLayout) {
+            std::cerr << "ReadAll did not forward the GTK appearance values\n";
             return 1;
         }
 
@@ -125,8 +129,8 @@ int main(int argc, char *argv[])
                                           Q_ARG(QString, QStringLiteral("org.gnome.desktop.interface")),
                                           Q_ARG(QString, QStringLiteral("gtk-theme")),
                                           Q_ARG(QDBusMessage, QDBusMessage()));
-        if (!gtkReadInvoked || gtkTheme.variant().metaType() != QMetaType::fromType<QString>()) {
-            std::cerr << "Settings.Read did not return the GTK theme\n";
+        if (!gtkReadInvoked || gtkTheme.variant().toString() != expectedTheme) {
+            std::cerr << "Settings.Read did not return the GTK theme value\n";
             return 1;
         }
     }

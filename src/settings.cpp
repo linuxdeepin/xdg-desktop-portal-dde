@@ -291,26 +291,23 @@ QDBusVariant SettingsPortal::Read(const QString &group,
 {
     qCDebug(XdgDesktopDDESetting) << "Read: group " << group << " key " << key;
 
-    auto readGSetting = [](QGSettings *settings,
-                           const QList<PassthroughKey> &keys,
-                           const QString &requestedKey) -> QVariant {
-        if (!settings)
-            return {};
-        for (const auto &item : keys) {
-            if (item.first == requestedKey)
-                return settings->get(item.second);
-        }
-        return {};
-    };
-    if (group == QLatin1String(InterfaceGroup)) {
+    if (group == QLatin1String(InterfaceGroup) && m_interfaceSettings) {
         for (const auto &item : InterfaceKeys) {
-            if (item.first == key)
-                return QDBusVariant(readGSetting(m_interfaceSettings, InterfaceKeys, key));
+            if (item.first == key) {
+                const QVariant value = m_interfaceSettings->get(item.second);
+                if (value.isValid())
+                    return QDBusVariant(value);
+                break;
+            }
         }
-    } else if (group == QLatin1String(WmPreferencesGroup)) {
+    } else if (group == QLatin1String(WmPreferencesGroup) && m_wmSettings) {
         for (const auto &item : WmPreferencesKeys) {
-            if (item.first == key)
-                return QDBusVariant(readGSetting(m_wmSettings, WmPreferencesKeys, key));
+            if (item.first == key) {
+                const QVariant value = m_wmSettings->get(item.second);
+                if (value.isValid())
+                    return QDBusVariant(value);
+                break;
+            }
         }
     }
 
