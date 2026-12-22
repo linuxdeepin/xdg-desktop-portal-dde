@@ -17,6 +17,9 @@ find_package(Qt6 REQUIRED COMPONENTS Core)
 qt_standard_project_setup()
 include(CTest)
 
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GSETTINGS_QT REQUIRED IMPORTED_TARGET gsettings-qt6)
+
 add_subdirectory(src)
 
 if (BUILD_TESTING)
