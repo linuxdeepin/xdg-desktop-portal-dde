@@ -94,6 +94,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
     Qt::Concurrent
     Qt::WaylandClient
     xdg-desktop-portal-dde-wayland
+    PkgConfig::GSETTINGS_QT
     )
 
 install(TARGETS ${PROJECT_NAME} DESTINATION ${CMAKE_INSTALL_LIBEXECDIR})

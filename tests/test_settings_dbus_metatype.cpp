@@ -8,6 +8,7 @@
 #include <QApplication>
 #include <QDBusMessage>
 #include <QDBusMetaType>
+#include <QGSettings/QGSettings>
 #include <QMetaMethod>
 
 #include <cstring>
@@ -94,6 +95,40 @@ int main(int argc, char *argv[])
     if (!readInvoked || colorScheme.variant().metaType() != QMetaType::fromType<uint>()) {
         std::cerr << "Settings.Read did not return an unsigned color-scheme variant\n";
         return 1;
+    }
+
+    if (QGSettings::isSchemaInstalled(QByteArrayLiteral("org.gnome.desktop.interface"))
+        && QGSettings::isSchemaInstalled(QByteArrayLiteral("org.gnome.desktop.wm.preferences"))) {
+        VariantMapMap gnomeSettings;
+        const QStringList gnomeGroups = { QStringLiteral("org.gnome.desktop.interface"),
+                                          QStringLiteral("org.gnome.desktop.wm.preferences") };
+        const bool gnomeInvoked = QMetaObject::invokeMethod(
+                &portal,
+                "ReadAll",
+                Qt::DirectConnection,
+                Q_RETURN_ARG(VariantMapMap, gnomeSettings),
+                Q_ARG(QStringList, gnomeGroups));
+        if (!gnomeInvoked || !gnomeSettings.contains(QStringLiteral("org.gnome.desktop.interface"))
+            || !gnomeSettings.value(QStringLiteral("org.gnome.desktop.interface")).contains(QStringLiteral("gtk-theme"))
+            || !gnomeSettings.contains(QStringLiteral("org.gnome.desktop.wm.preferences"))
+            || !gnomeSettings.value(QStringLiteral("org.gnome.desktop.wm.preferences")).contains(QStringLiteral("button-layout"))) {
+            std::cerr << "ReadAll did not forward the GTK appearance groups\n";
+            return 1;
+        }
+
+        QDBusVariant gtkTheme;
+        const bool gtkReadInvoked =
+                QMetaObject::invokeMethod(&portal,
+                                          "Read",
+                                          Qt::DirectConnection,
+                                          Q_RETURN_ARG(QDBusVariant, gtkTheme),
+                                          Q_ARG(QString, QStringLiteral("org.gnome.desktop.interface")),
+                                          Q_ARG(QString, QStringLiteral("gtk-theme")),
+                                          Q_ARG(QDBusMessage, QDBusMessage()));
+        if (!gtkReadInvoked || gtkTheme.variant().metaType() != QMetaType::fromType<QString>()) {
+            std::cerr << "Settings.Read did not return the GTK theme\n";
+            return 1;
+        }
     }
 
     return 0;

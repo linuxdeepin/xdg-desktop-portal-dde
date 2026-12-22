@@ -16,12 +16,37 @@
 #include <QLoggingCategory>
 #include <QPalette>
 #include <QEvent>
+#include <QGSettings/QGSettings>
+#include <QList>
+#include <QPair>
 
 Q_LOGGING_CATEGORY(XdgDesktopDDESetting, "xdg-dde-settings")
 
 static constexpr auto AppearanceService = "org.deepin.dde.Appearance1";
 static constexpr auto AppearancePath = "/org/deepin/dde/Appearance1";
 static constexpr auto AppearanceInterface = "org.deepin.dde.Appearance1";
+static constexpr auto InterfaceGroup = "org.gnome.desktop.interface";
+static constexpr auto WmPreferencesGroup = "org.gnome.desktop.wm.preferences";
+
+// Portals expose GSettings by their dash-separated D-Bus key names while
+// QGSettings uses camelCase.  Only appearance-related keys are forwarded so
+// sandboxed GTK applications see the same settings as native ones.
+using PassthroughKey = QPair<QString, QString>;
+static const QList<PassthroughKey> InterfaceKeys = {
+    { QStringLiteral("gtk-theme"), QStringLiteral("gtkTheme") },
+    { QStringLiteral("icon-theme"), QStringLiteral("iconTheme") },
+    { QStringLiteral("font-name"), QStringLiteral("fontName") },
+    { QStringLiteral("monospace-font-name"), QStringLiteral("monospaceFontName") },
+    { QStringLiteral("cursor-theme"), QStringLiteral("cursorTheme") },
+    { QStringLiteral("cursor-size"), QStringLiteral("cursorSize") },
+    { QStringLiteral("color-scheme"), QStringLiteral("colorScheme") },
+    { QStringLiteral("document-font-name"), QStringLiteral("documentFontName") },
+    { QStringLiteral("text-scaling-factor"), QStringLiteral("textScalingFactor") },
+    { QStringLiteral("enable-animations"), QStringLiteral("enableAnimations") },
+};
+static const QList<PassthroughKey> WmPreferencesKeys = {
+    { QStringLiteral("button-layout"), QStringLiteral("buttonLayout") },
+};
 
 static uint colorSchemeFromTheme(const QString &theme)
 {
@@ -85,6 +110,31 @@ SettingsPortal::SettingsPortal(QObject *parent)
     qDBusRegisterMetaType<VariantMapMap>();
     qDBusRegisterMetaType<AccentColorArray>();
     qApp->installEventFilter(this);
+
+    if (QGSettings::isSchemaInstalled(QByteArrayLiteral("org.gnome.desktop.interface"))) {
+        m_interfaceSettings = new QGSettings(QByteArrayLiteral("org.gnome.desktop.interface"), QByteArray(), this);
+        connect(m_interfaceSettings, &QGSettings::changed, this, [this](const QString &key) {
+            for (const auto &item : InterfaceKeys) {
+                if (item.first == key || item.second == key) {
+                    Q_EMIT SettingChanged(QString::fromLatin1(InterfaceGroup), item.first,
+                                          QDBusVariant(m_interfaceSettings->get(item.second)));
+                    break;
+                }
+            }
+        });
+    }
+    if (QGSettings::isSchemaInstalled(QByteArrayLiteral("org.gnome.desktop.wm.preferences"))) {
+        m_wmSettings = new QGSettings(QByteArrayLiteral("org.gnome.desktop.wm.preferences"), QByteArray(), this);
+        connect(m_wmSettings, &QGSettings::changed, this, [this](const QString &key) {
+            for (const auto &item : WmPreferencesKeys) {
+                if (item.first == key || item.second == key) {
+                    Q_EMIT SettingChanged(QString::fromLatin1(WmPreferencesGroup), item.first,
+                                          QDBusVariant(m_wmSettings->get(item.second)));
+                    break;
+                }
+            }
+        });
+    }
 
     // The Qt palette is only accurate if the DDE platform theme was loaded, which
     // is not guaranteed for a service started by the session bus. Ask the
@@ -241,6 +291,29 @@ QDBusVariant SettingsPortal::Read(const QString &group,
 {
     qCDebug(XdgDesktopDDESetting) << "Read: group " << group << " key " << key;
 
+    auto readGSetting = [](QGSettings *settings,
+                           const QList<PassthroughKey> &keys,
+                           const QString &requestedKey) -> QVariant {
+        if (!settings)
+            return {};
+        for (const auto &item : keys) {
+            if (item.first == requestedKey)
+                return settings->get(item.second);
+        }
+        return {};
+    };
+    if (group == QLatin1String(InterfaceGroup)) {
+        for (const auto &item : InterfaceKeys) {
+            if (item.first == key)
+                return QDBusVariant(readGSetting(m_interfaceSettings, InterfaceKeys, key));
+        }
+    } else if (group == QLatin1String(WmPreferencesGroup)) {
+        for (const auto &item : WmPreferencesKeys) {
+            if (item.first == key)
+                return QDBusVariant(readGSetting(m_wmSettings, WmPreferencesKeys, key));
+        }
+    }
+
     if (group == QLatin1String("org.freedesktop.appearance")) {
         if (key == QLatin1String("color-scheme")) {
             return readFdoColorScheme();
@@ -306,6 +379,22 @@ VariantMapMap SettingsPortal::ReadAll(const QStringList &groups)
     qCDebug(XdgDesktopDDESetting) << "    groups: " << groups;
 
     VariantMapMap result;
+
+    const auto fillGroup = [&result, &groups](const QString &group,
+                                               QGSettings *settings,
+                                               const QList<PassthroughKey> &keys) {
+        if (!settings || !groupMatches(group, groups))
+            return;
+        QVariantMap map;
+        const QStringList availableKeys = settings->keys();
+        for (const auto &item : keys) {
+            if (availableKeys.contains(item.second))
+                map.insert(item.first, settings->get(item.second));
+        }
+        result.insert(group, map);
+    };
+    fillGroup(QString::fromLatin1(InterfaceGroup), m_interfaceSettings, InterfaceKeys);
+    fillGroup(QString::fromLatin1(WmPreferencesGroup), m_wmSettings, WmPreferencesKeys);
 
     if (groupMatches(QStringLiteral("org.freedesktop.appearance"), groups)) {
         QVariantMap appearanceSettings;
