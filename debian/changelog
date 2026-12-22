@@ -1,3 +1,14 @@
+xdg-desktop-portal-dde (6.2.4) unstable; urgency=medium
+
+  * fix(screencast): set readable flags on PipeWire buffers [cherry-
+    pick]
+  * feat(settings): sync appearance with desktop
+  * fix(settings): announce appearance source changes
+  * feat(settings): expose GTK settings through portal
+  * fix(settings): address review feedback
+
+ -- Fangxun Zhao <zhaofangxun@uniontech.com>  Tue, 22 Dec 2026 19:32:34 +0800
+
 xdg-desktop-portal-dde (6.2.3) unstable; urgency=medium
 
   * Release 6.2.3
