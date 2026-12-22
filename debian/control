@@ -32,7 +32,8 @@ Package: xdg-desktop-portal-dde
 Architecture: any
 Depends:
   ${shlibs:Depends},
-  ${misc:Depends}
+  ${misc:Depends},
+  gsettings-desktop-schemas
 Description: Dtk portal backend for xdg-desktop-portal
   xdg-desktop-portal-dde provide a DTK implementation for the
   desktop-agnostic xdg-desktop-portal service. This allows sandboxed
