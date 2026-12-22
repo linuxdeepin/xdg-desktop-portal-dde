@@ -14,6 +14,7 @@ target_link_libraries(test-settings-dbus-metatype PRIVATE
     Qt6::Core
     Qt6::DBus
     Qt6::Widgets
+    PkgConfig::GSETTINGS_QT
 )
 
 add_test(NAME settings-dbus-metatype COMMAND test-settings-dbus-metatype)
