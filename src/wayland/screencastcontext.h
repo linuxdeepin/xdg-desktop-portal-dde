@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -58,6 +58,7 @@ private Q_SLOTS:
 private:
     friend class PipeWireStream;
     friend class AbstractPipeWireStream;
+    friend class CaptureBuffer;
     friend class OutputPipeWireStream;
     friend class ToplevelPipeWireStream;
 

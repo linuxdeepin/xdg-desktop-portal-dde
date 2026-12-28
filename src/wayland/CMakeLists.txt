@@ -75,6 +75,14 @@ add_library(xdg-desktop-portal-dde-wayland SHARED
     amhelper.h
     amhelper.cpp
     abstractpipewirestream.h
+    cursorcapture.h
+    cursorcapture.cpp
+    cursorbuffer.h
+    capturebuffer.h
+    capturebuffer.cpp
+    cursorbuffer.cpp
+    cursormetadata.h
+    cursormetadata.cpp
     abstractpipewirestream.cpp
     outputpipewirestream.h
     outputpipewirestream.cpp

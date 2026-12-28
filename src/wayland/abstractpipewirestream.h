@@ -10,6 +10,7 @@
 #include "screencastcontext.h"
 #include "portalcommon.h"
 #include "fpslimit.h"
+#include "capturebuffer.h"
 
 #include <gbm.h>
 #include <xf86drm.h>
@@ -20,6 +21,8 @@
 #include <QPointer>
 #include <QTimer>
 #include <QSize>
+
+class CursorCapture;
 
 #define XDPW_PWR_BUFFERS 2
 #define XDPW_PWR_BUFFERS_MIN 2
@@ -33,21 +36,9 @@ enum FrameState {
     XDPW_FRAME_STATE_SUCCESS,
 };
 
-struct PipeWireSourceBuffer {
+struct PipeWireSourceBuffer : CaptureBuffer {
+    using CaptureBuffer::CaptureBuffer;
     QRegion damage;
-    struct wl_buffer *buffer = nullptr;
-
-    int fd[GBM_MAX_PLANES];
-    uint32_t size[GBM_MAX_PLANES];
-    uint32_t stride[GBM_MAX_PLANES];
-    uint32_t offset[GBM_MAX_PLANES];
-
-    uint32_t width;
-    uint32_t height;
-    uint32_t format;
-    int planeCount;
-
-    enum PortalCommon::BufferType bufferType;
 };
 
 struct PipeWireFrame {
@@ -142,16 +133,18 @@ private Q_SLOTS:
 
 protected:
     void updateStreamParam();
+    uint32_t captureOptions();
     void createStream();
     void destroyStream();
 
 private:
+    void sendCursorUpdate();
+    std::unique_ptr<CursorCapture> m_cursorCapture;
     void buildModifierList(uint32_t drm_format, uint64_t **modifiers, uint32_t *modifier_count);
     void queryDmabufModifiers(uint32_t drm_format,
                                      uint64_t *modifiers, uint32_t num_modifiers);
     uint32_t countDmabufModifiers(uint32_t drm_format);
     PipeWireSourceBuffer *createPipeWireSourceBuffer(enum PortalCommon::BufferType bufferType);
-    void destroyPipeWireSourceBuffer(PipeWireSourceBuffer *buffer);
     bool hasDrmFourcc(uint32_t format);
 
 protected:
