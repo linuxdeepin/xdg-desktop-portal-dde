@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -46,7 +46,15 @@ PortalCommon::CursorModes ScreenCastSession::cursorMode() const
 void ScreenCastSession::setOptions(const QVariantMap &options)
 {
     m_multipleSources = options.value(QStringLiteral("multiple")).toBool();
+
     m_cursorMode = PortalCommon::CursorModes(options.value(QStringLiteral("cursor_mode")).toUInt());
+    // TODO(YaoBing Xiao): Remove this workaround once KRFB stops sending cursor_mode = 0,
+    // which causes the cursor to display incorrectly.
+    if (m_cursorMode != PortalCommon::Hidden && m_cursorMode != PortalCommon::Embedded
+        && m_cursorMode != PortalCommon::Metadata) {
+        m_cursorMode = PortalCommon::Embedded;
+    }
+
     m_types = PortalCommon::SourceType(options.value(QStringLiteral("types")).toUInt());
 
     if (m_types == 0) {
