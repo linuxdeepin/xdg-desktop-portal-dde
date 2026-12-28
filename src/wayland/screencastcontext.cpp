@@ -122,7 +122,11 @@ gbm_device *ScreenCastContext::createGBMDeviceFromDRMDevice(drmDevice *device)
         return nullptr;
     }
 
-    return gbm_create_device(fd);
+    auto *gbm = gbm_create_device(fd);
+    if (!gbm)
+        close(fd);
+
+    return gbm;
 }
 
 bool ScreenCastContext::linuxDmaBufInterfaceActive() const
