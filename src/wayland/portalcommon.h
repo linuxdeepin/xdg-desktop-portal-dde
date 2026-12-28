@@ -5,6 +5,7 @@
 #pragma once
 
 #include <QObject>
+#include <QVariantMap>
 #include <QtQmlIntegration>
 
 class PortalCommon : public QObject

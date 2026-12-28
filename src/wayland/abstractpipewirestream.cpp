@@ -3,6 +3,7 @@
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
 #include "abstractpipewirestream.h"
+#include "cursorcapture.h"
 #include "loggings.h"
 #include "protocols/common.h"
 #include "pipewirecore.h"
@@ -35,6 +36,11 @@
 
 #define DAMAGE_REGION_COUNT 16
 
+static uint32_t videoChunkSize(const spa_data &plane)
+{
+    return plane.type == SPA_DATA_DmaBuf && !plane.maxsize ? 9 : plane.maxsize;
+}
+
 static void randname(char *buf) {
     struct timespec ts;
     clock_gettime(CLOCK_REALTIME, &ts);
@@ -44,25 +50,6 @@ static void randname(char *buf) {
         buf[i] = 'A'+(r&15)+(r&16)*2;
         r >>= 5;
     }
-}
-
-static int anonymous_shm_open(void) {
-    char name[] = "/xdpw-shm-XXXXXX";
-    int retries = 100;
-
-    do {
-        randname(name + strlen(name) - 6);
-
-        --retries;
-        // shm_open guarantees that O_CLOEXEC is set
-        int fd = shm_open(name, O_RDWR | O_CREAT | O_EXCL, S_IRUSR | S_IWUSR);
-        if (fd >= 0) {
-            shm_unlink(name);
-            return fd;
-        }
-    } while (retries > 0 && errno == EEXIST);
-
-    return -1;
 }
 
 static void handleStreamDestroy(void *data) {
@@ -211,14 +198,14 @@ static struct spa_pod *fixateFormat(struct spa_pod_builder *b, enum spa_video_fo
 }
 
 static struct spa_pod *buildBuffer(struct spa_pod_builder *b, uint32_t blocks, uint32_t size,
-                                    uint32_t stride, uint32_t datatype) {
+                                    uint32_t stride, uint32_t datatype, int extraBuffers) {
     assert(blocks > 0);
     assert(datatype > 0);
     struct spa_pod_frame f[1];
 
     spa_pod_builder_push_object(b, &f[0], SPA_TYPE_OBJECT_ParamBuffers, SPA_PARAM_Buffers);
     spa_pod_builder_add(b, SPA_PARAM_BUFFERS_buffers,
-                        SPA_POD_CHOICE_RANGE_Int(XDPW_PWR_BUFFERS, XDPW_PWR_BUFFERS_MIN, 32), 0);
+                        SPA_POD_CHOICE_RANGE_Int(XDPW_PWR_BUFFERS + extraBuffers, XDPW_PWR_BUFFERS_MIN + extraBuffers, 32), 0);
     spa_pod_builder_add(b, SPA_PARAM_BUFFERS_blocks, SPA_POD_Int(blocks), 0);
     if (size > 0) {
         spa_pod_builder_add(b, SPA_PARAM_BUFFERS_size, SPA_POD_Int(size), 0);
@@ -247,6 +234,7 @@ AbstractPipeWireStream::~AbstractPipeWireStream()
 {
     qCDebug(SCREENCAST) << "~PipeWireStream";
     m_timer->stop();
+    m_cursorCapture.reset();
     destroyImageCaptureFrame();
     if (m_session) {
         m_session->destroy();
@@ -269,6 +257,8 @@ void AbstractPipeWireStream::onStreamStateChanged(pw_stream_state old, pw_stream
         break;
     case PW_STREAM_STATE_STREAMING:
         m_isStreaming = true;
+        if (m_cursorCapture)
+            m_cursorCapture->refresh();
         break;
     case PW_STREAM_STATE_PAUSED:
         if (m_nodeId == SPA_ID_INVALID && m_stream) {
@@ -406,7 +396,14 @@ void AbstractPipeWireStream::onStreamParamChanged(uint32_t id, const spa_pod *pa
     qCDebug(SCREENCAST, "pipewire: size: (%u, %u)", m_pipewireVideoInfo.size.width, m_pipewireVideoInfo.size.height);
     qCDebug(SCREENCAST, "pipewire: max_framerate: (%u / %u)", m_pipewireVideoInfo.max_framerate.num, m_pipewireVideoInfo.max_framerate.denom);
 
-    addPod(&params, buildBuffer(&builder.b, blocks, 0, 0, data_type));
+    addPod(&params, buildBuffer(&builder.b, blocks, 0, 0, data_type, m_cursorCapture ? 1 : 0));
+    if (m_cursorCapture) {
+        addPod(&params, static_cast<spa_pod *>(spa_pod_builder_add_object(&builder.b,
+            SPA_TYPE_OBJECT_ParamMeta, SPA_PARAM_Meta,
+            SPA_PARAM_META_type, SPA_POD_Id(SPA_META_Cursor),
+            SPA_PARAM_META_size, SPA_POD_CHOICE_RANGE_Int(CursorMetadata::maxSize,
+                                                          CursorMetadata::headerSize, CursorMetadata::maxSize))));
+    }
 
     addPod(&params,  static_cast<struct spa_pod *>(spa_pod_builder_add_object(&builder.b,
                                                                               SPA_TYPE_OBJECT_ParamMeta, SPA_PARAM_Meta,
@@ -440,7 +437,7 @@ void AbstractPipeWireStream::onStreamRemoveBuffer(pw_buffer *buffer)
 
     if (pipeWireSourceBuffer) {
         m_buffers.removeOne(pipeWireSourceBuffer);
-        destroyPipeWireSourceBuffer(pipeWireSourceBuffer);
+        delete pipeWireSourceBuffer;
     }
 
     if (m_currentFrame.pwBuffer == buffer) {
@@ -495,15 +492,12 @@ void AbstractPipeWireStream::onStreamAddBuffer(pw_buffer *buffer)
         d[plane].type = t;
         d[plane].maxsize = pipeWireSourceBuffer->size[plane];
         d[plane].mapoffset = 0;
-        d[plane].chunk->size = pipeWireSourceBuffer->size[plane];
+        d[plane].chunk->size = videoChunkSize(d[plane]);
         d[plane].chunk->stride = pipeWireSourceBuffer->stride[plane];
         d[plane].chunk->offset = pipeWireSourceBuffer->offset[plane];
         d[plane].flags = flags;
         d[plane].fd = pipeWireSourceBuffer->fd[plane];
         d[plane].data = nullptr;
-        if (pipeWireSourceBuffer->bufferType == PortalCommon::DMABUF && d[plane].chunk->size == 0) {
-            d[plane].chunk->size = 9;
-        }
     }
 }
 
@@ -515,6 +509,7 @@ void AbstractPipeWireStream::onStreamProcess()
     }
 
     if (m_currentFrame.pwBuffer) {
+        sendCursorUpdate();
         qCDebug(SCREENCAST, "pipewire: buffer already exported");
         return;
     }
@@ -548,15 +543,31 @@ void AbstractPipeWireStream::enqueueBuffer()
         struct spa_buffer *spa_buf = pw_buf->buffer;
         struct spa_data *d = spa_buf->datas;
 
+        bool cursorMetadataWritten = false;
+        if (m_cursorCapture) {
+            cursorMetadataWritten = m_cursorCapture->write(spa_buf);
+            for (uint32_t i = 0; i < spa_buf->n_datas; ++i)
+                d[i].chunk->size = videoChunkSize(d[i]);
+        }
+
+        if (m_mode == PortalCommon::Metadata || m_mode == PortalCommon::Embedded) {
+            qCDebug(SCREENCAST) << "cursor: video seq" << m_seq << "requested" << m_mode
+                                << "paint_cursors" << !m_cursorCapture
+                                << "metadata written" << cursorMetadataWritten
+                                << "video buffer" << m_bufferType << "planes" << spa_buf->n_datas;
+        }
+
         bool buffer_corrupt = m_frameState != XDPW_FRAME_STATE_SUCCESS;
 
         struct spa_meta_header *h;
         if ((h = static_cast<struct spa_meta_header *>(spa_buffer_find_meta_data(spa_buf, SPA_META_Header, sizeof(*h))))) {
             h->pts = SPA_TIMESPEC_TO_NSEC(&m_currentFrame);
             h->flags = buffer_corrupt ? SPA_META_HEADER_FLAG_CORRUPTED : 0;
-            h->seq = m_seq++;
+            h->seq = m_seq;
             h->dts_offset = 0;
         }
+
+        ++m_seq;
 
         struct spa_meta_videotransform *vt;
         if ((vt = static_cast<struct spa_meta_videotransform *>(spa_buffer_find_meta_data(spa_buf, SPA_META_VideoTransform, sizeof(*vt))))) {
@@ -872,13 +883,13 @@ void AbstractPipeWireStream::handleCaptureSessionDmabufDeviceChanged(wl_array *d
     assert(device_arr->size == sizeof(device));
     memcpy(&device, device_arr->data, sizeof(device));
 
-    drmDevice *drmDev;
-    if (drmGetDeviceFromDevId(device, /* flags */ 0, &drmDev) != 0) {
-        m_forceModLinear = true;
-        return;
+    drmDevice *drmDev = nullptr;
+    if (drmGetDeviceFromDevId(device, 0, &drmDev) == 0) {
+        m_pendingConstraints.gbm = ScreenCastContext::createGBMDeviceFromDRMDevice(drmDev);
+        drmFreeDevice(&drmDev);
     }
-
-    m_pendingConstraints.gbm = ScreenCastContext::createGBMDeviceFromDRMDevice(drmDev);
+    if (!m_pendingConstraints.gbm)
+        m_forceModLinear = true;
     m_pendingConstraints.dirty = true;
     qCDebug(SCREENCAST, "ext: dmabuf_device handler");
 }
@@ -1024,6 +1035,63 @@ void AbstractPipeWireStream::updateStreamParam()
     wl_array_release(&params);
 }
 
+void AbstractPipeWireStream::sendCursorUpdate()
+{
+    if (!m_cursorCapture || !m_cursorCapture->isDirty() || !m_isStreaming || !m_seq)
+        return;
+
+    auto *pwBuffer = pw_stream_dequeue_buffer(m_stream);
+    if (!pwBuffer)
+        return;
+
+    auto *buffer = pwBuffer->buffer;
+    if (!m_cursorCapture->write(buffer)) {
+        pw_stream_return_buffer(m_stream, pwBuffer);
+        return;
+    }
+    if (auto *header = static_cast<spa_meta_header *>(
+            spa_buffer_find_meta_data(buffer, SPA_META_Header, sizeof(spa_meta_header)))) {
+        *header = {};
+        header->seq = m_seq;
+        header->pts = SPA_TIME_INVALID;
+    }
+    qCDebug(SCREENCAST) << "cursor: enqueue metadata-only buffer, seq" << m_seq;
+    ++m_seq;
+    if (auto *transform = static_cast<spa_meta_videotransform *>(
+            spa_buffer_find_meta_data(buffer, SPA_META_VideoTransform, sizeof(spa_meta_videotransform))))
+        transform->transform = m_currentFrame.transformation;
+    if (auto *damage = spa_buffer_find_meta(buffer, SPA_META_VideoDamage))
+        memset(damage->data, 0, damage->size);
+    for (uint32_t i = 0; i < buffer->n_datas; ++i) {
+        buffer->datas[i].chunk->size = 0;
+        buffer->datas[i].chunk->flags = SPA_CHUNK_FLAG_EMPTY;
+    }
+    pw_stream_queue_buffer(m_stream, pwBuffer);
+}
+
+uint32_t AbstractPipeWireStream::captureOptions()
+{
+    qCDebug(SCREENCAST) << "cursor: source" << metaObject()->className() << "requested" << m_mode;
+    if (m_mode != PortalCommon::Metadata)
+        return m_mode == PortalCommon::Embedded ? EXT_IMAGE_COPY_CAPTURE_MANAGER_V1_OPTIONS_PAINT_CURSORS : 0;
+
+    if (m_context->linuxDmaBufInterfaceActive() || m_context->shmInterfaceActive()) {
+        auto *app = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+        if (auto *pointer = app ? app->pointer() : nullptr) {
+            auto *handle = m_context->m_imageCopyCaptureManager->create_pointer_cursor_session(m_source, pointer);
+            m_cursorCapture = std::make_unique<CursorCapture>(m_context, handle);
+            wl_display_roundtrip(waylandDisplay()->wl_display());
+            if (m_cursorCapture->hasUsableBuffer()) {
+                connect(m_cursorCapture.get(), &CursorCapture::changed, this, &AbstractPipeWireStream::sendCursorUpdate);
+                return 0;
+            }
+            m_cursorCapture.reset();
+        }
+    }
+
+    return EXT_IMAGE_COPY_CAPTURE_MANAGER_V1_OPTIONS_PAINT_CURSORS;
+}
+
 void AbstractPipeWireStream::createStream()
 {
     uint8_t buffer[2 * 1024];
@@ -1118,158 +1186,27 @@ uint32_t AbstractPipeWireStream::countDmabufModifiers(uint32_t drm_format)
 
 PipeWireSourceBuffer *AbstractPipeWireStream::createPipeWireSourceBuffer(PortalCommon::BufferType bufferType)
 {
-    PipeWireSourceBuffer *buffer = new PipeWireSourceBuffer;
-
-    uint32_t format = PipeWireutils::drmFourccFromPipewireFormat(m_pipewireVideoInfo.format);
-    assert(format != DRM_FORMAT_INVALID);
-
-    buffer->width = m_currentConstraints.width;
-    buffer->height = m_currentConstraints.height;
-    buffer->bufferType = bufferType;
-    buffer->format = format;
-
-    struct xdpw_shm_format *fmt = nullptr;
-    bool found = false;
-    struct gbm_device *gbm = m_currentConstraints.gbm;
-
-    switch (bufferType) {
-    case PortalCommon::SHM:
-        foreach (struct xdpw_shm_format *tmp, m_currentConstraints.shm_formats) {
-            if (tmp->fourcc == format) {
-                found = true;
-                fmt = tmp;
-                break;
-            }
+    const auto format = PipeWireutils::drmFourccFromPipewireFormat(m_pipewireVideoInfo.format);
+    auto buffer = std::make_unique<PipeWireSourceBuffer>(m_currentConstraints.width,
+                                                         m_currentConstraints.height, format);
+    if (bufferType == PortalCommon::SHM) {
+        for (const auto *fmt : std::as_const(m_currentConstraints.shm_formats)) {
+            if (fmt->fourcc == format)
+                return buffer->initShm(m_context, fmt->stride) ? buffer.release() : nullptr;
         }
-        if (!found) {
-            qCCritical(PIPEWIRE, "xdpw: unable to find format: %d", format);
-            destroyPipeWireSourceBuffer(buffer);
+    } else {
+        gbm_bo *bo = buffer->allocateBo(m_currentConstraints.gbm, m_pipewireVideoInfo.modifier, m_forceModLinear);
+        if (!bo)
             return nullptr;
-        }
 
-        buffer->planeCount = 1;
-        buffer->size[0] = fmt->stride * buffer->height;
-        buffer->stride[0] = fmt->stride;
-        buffer->offset[0] = 0;
-        buffer->fd[0] = anonymous_shm_open();
-        if (buffer->fd[0] == -1) {
-            qCCritical(PIPEWIRE, "xdpw: unable to create anonymous filedescriptor");
-            destroyPipeWireSourceBuffer(buffer);
-            return nullptr;
-        }
+        const bool initialized = buffer->initDmaBuf(m_context, bo, m_pipewireVideoInfo.modifier);
+        gbm_bo_destroy(bo);
 
-        if (ftruncate(buffer->fd[0], buffer->size[0]) < 0) {
-            qCCritical(PIPEWIRE, "xdpw: unable to truncate filedescriptor");
-            destroyPipeWireSourceBuffer(buffer);
-            return nullptr;
-        }
-
-        buffer->buffer =  m_context->createWLSHMBuffer(buffer->fd[0],
-                                                      PipeWireutils::wlShmFormatFromDRMFormat(format),
-                                                      buffer->width,
-                                                      buffer->height,
-                                                      fmt->stride);
-
-        if (!buffer->buffer) {
-            qCCritical(PIPEWIRE, "xdpw: unable to create wl_buffer");
-            close(buffer->fd[0]);
-            delete buffer;
-            return nullptr;
-        }
-        break;
-    case PortalCommon::DMABUF:;
-        struct gbm_bo *bo;
-        uint32_t flags = GBM_BO_USE_RENDERING;
-        if (m_pipewireVideoInfo.modifier != DRM_FORMAT_MOD_INVALID) {
-            uint64_t *modifiers = (uint64_t*)&m_pipewireVideoInfo.modifier;
-            bo = gbm_bo_create_with_modifiers2(gbm, buffer->width, buffer->height,
-                                               format, modifiers, 1, flags);
-        } else {
-            if (m_forceModLinear) {
-                flags |= GBM_BO_USE_LINEAR;
-            }
-            bo = gbm_bo_create(gbm, buffer->width, buffer->height, format, flags);
-        }
-
-        if (!bo && m_pipewireVideoInfo.modifier == DRM_FORMAT_MOD_LINEAR) {
-            bo = gbm_bo_create(gbm, buffer->width, buffer->height,
-                               format, flags | GBM_BO_USE_LINEAR);
-        }
-
-        if (!bo) {
-            qCCritical(PIPEWIRE, "xdpw: failed to create gbm_bo");
-            destroyPipeWireSourceBuffer(buffer);
-            return nullptr;
-        }
-        buffer->planeCount = gbm_bo_get_plane_count(bo);
-
-        struct zwp_linux_buffer_params_v1 *params = m_context->m_linuxDmaBuf->create_params();
-        if (!params) {
-            qCCritical(SCREENCAST, "failed to create linux_buffer_params");
-            gbm_bo_destroy(bo);
-            destroyPipeWireSourceBuffer(buffer);
-
-            return nullptr;
-        }
-
-        for (int plane = 0; plane < buffer->planeCount; plane++) {
-            buffer->size[plane] = 0;
-            buffer->stride[plane] = gbm_bo_get_stride_for_plane(bo, plane);
-            buffer->offset[plane] = gbm_bo_get_offset(bo, plane);
-            uint64_t mod = gbm_bo_get_modifier(bo);
-            buffer->fd[plane] = gbm_bo_get_fd_for_plane(bo, plane);
-
-            if (buffer->fd[plane] < 0) {
-                qCCritical(SCREENCAST, "failed to get file descriptor");
-                zwp_linux_buffer_params_v1_destroy(params);
-                gbm_bo_destroy(bo);
-                for (int plane_tmp = 0; plane_tmp < plane; plane_tmp++) {
-                    close(buffer->fd[plane_tmp]);
-                }
-
-                destroyPipeWireSourceBuffer(buffer);
-                return nullptr;
-            }
-
-            zwp_linux_buffer_params_v1_add(params,
-                                           buffer->fd[plane],
-                                           plane,
-                                           buffer->offset[plane],
-                                           buffer->stride[plane],
-                                           mod >> 32, mod & 0xffffffff);
-        }
-        buffer->buffer = zwp_linux_buffer_params_v1_create_immed(params,
-                                                                 buffer->width,
-                                                                 buffer->height,
-                                                                 buffer->format,
-                                                                 0);
-        zwp_linux_buffer_params_v1_destroy(params);
-
-        if (!buffer->buffer) {
-            qCCritical(SCREENCAST, "failed to create buffer");
-            gbm_bo_destroy(bo);
-            for (int plane = 0; plane < buffer->planeCount; plane++) {
-                close(buffer->fd[plane]);
-            }
-
-            destroyPipeWireSourceBuffer(buffer);
-            return nullptr;
-        }
+        if (initialized)
+            return buffer.release();
     }
 
-    return buffer;
-}
-
-void AbstractPipeWireStream::destroyPipeWireSourceBuffer(PipeWireSourceBuffer *buffer)
-{
-    if (buffer->buffer) {
-        wl_buffer_destroy(buffer->buffer);
-    }
-    for (int plane = 0; plane < buffer->planeCount; plane++) {
-        close(buffer->fd[plane]);
-    }
-
-    delete buffer;
+    return nullptr;
 }
 
 bool AbstractPipeWireStream::hasDrmFourcc(uint32_t format)

@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2025 UnionTech Software Technology Co., Ltd.
+// SPDX-FileCopyrightText: 2025-2026 UnionTech Software Technology Co., Ltd.
 //
 // SPDX-License-Identifier: LGPL-3.0-or-later
 
@@ -33,8 +33,8 @@ int OutputPipeWireStream::startScreencast()
         }
 
         m_source = m_context->m_outputImageCaptureSourceManager->create_source(wlOutput);
-        m_session = new ImageCopyCaptureSession(m_context->m_imageCopyCaptureManager->create_session(m_source,
-                                                                                                     m_mode == PortalCommon::CursorModes::Embedded ?EXT_IMAGE_COPY_CAPTURE_MANAGER_V1_OPTIONS_PAINT_CURSORS : 0));
+        const auto options = captureOptions();
+        m_session = new ImageCopyCaptureSession(m_context->m_imageCopyCaptureManager->create_session(m_source, options));
         connect(m_session, &ImageCopyCaptureSession::bufferSizeChanged, this,
                 &AbstractPipeWireStream::handleCaptureSessionBufferSizeChanged);
         connect(m_session, &ImageCopyCaptureSession::shmFormatChanged, this,
