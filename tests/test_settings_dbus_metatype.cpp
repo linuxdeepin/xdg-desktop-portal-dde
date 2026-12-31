@@ -10,6 +10,7 @@
 #include <QDBusMetaType>
 #include <QGSettings/QGSettings>
 #include <QMetaMethod>
+#include <QPalette>
 
 #include <cstring>
 #include <iostream>
@@ -133,6 +134,41 @@ int main(int argc, char *argv[])
             std::cerr << "Settings.Read did not return the GTK theme value\n";
             return 1;
         }
+    }
+
+    const QString group = QStringLiteral("org.freedesktop.appearance");
+    const QString key = QStringLiteral("color-scheme");
+    QPalette palette = app.palette();
+    palette.setColor(QPalette::Window, Qt::black);
+    app.setPalette(palette);
+    portal.setColorScheme(SettingsPortal::PreferLight);
+    if (portal.Read(group, key, QDBusMessage()).variant().toUInt() != SettingsPortal::PreferLight) {
+        std::cerr << "An explicit scheme should take priority over the palette\n";
+        return 1;
+    }
+
+    uint notified = SettingsPortal::NoPreference;
+    QObject receiver;
+    QObject::connect(&portal, &SettingsPortal::SettingChanged, &receiver,
+                     [&](const QString &name, const QString &setting, const QDBusVariant &value) {
+                         if (name == group && setting == key)
+                             notified = value.variant().toUInt();
+                     });
+    if (!QMetaObject::invokeMethod(&portal, "onAppearanceChanged", Qt::DirectConnection,
+                                   Q_ARG(QString, QStringLiteral("GlobalTheme")),
+                                   Q_ARG(QString, QStringLiteral("nirvana")))
+        || portal.Read(group, key, QDBusMessage()).variant().toUInt() != SettingsPortal::PreferDark
+        || notified != SettingsPortal::PreferDark) {
+        std::cerr << "An unqualified theme should restore the dark palette and notify clients\n";
+        return 1;
+    }
+
+    palette.setColor(QPalette::Window, Qt::white);
+    app.setPalette(palette);
+    if (portal.ReadAll({ group }).value(group).value(key).toUInt() != SettingsPortal::PreferLight
+        || notified != SettingsPortal::PreferLight) {
+        std::cerr << "Palette changes should still reach clients after fallback\n";
+        return 1;
     }
 
     return 0;
