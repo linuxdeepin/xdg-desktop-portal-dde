@@ -37,7 +37,7 @@ public:
     ~SettingsPortal() = default;
     bool eventFilter(QObject *obj, QEvent *event) override;
 
-    // Values reported by the compositor, used instead of the Qt palette once set.
+    // NoPreference restores live tracking of the Qt palette.
     void setColorScheme(uint scheme);
     void setAccentColor(const QColor &color);
 
@@ -55,15 +55,14 @@ private slots:
 private:
     void onPaletteChanged(const QPalette &palette);
     QVariant appearanceProperty(const QString &name);
-    void updateAccentFromActiveColors(uint scheme);
+    void updateAccentFromActiveColors();
     QColor paletteAccentColor() const;
     QColor currentAccentColor() const;
-    QDBusVariant readFdoColorScheme() const;
+    uint currentColorScheme() const;
     QDBusVariant readAccentColor() const ;
 
     QGSettings *m_interfaceSettings = nullptr;
     QGSettings *m_wmSettings = nullptr;
-    bool m_hasColorScheme = false;
     uint m_colorScheme = NoPreference;
     bool m_hasAccentColor = false;
     QColor m_accentColor;
